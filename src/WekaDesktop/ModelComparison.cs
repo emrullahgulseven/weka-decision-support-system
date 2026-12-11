@@ -30,7 +30,7 @@ internal static class ModelComparison
         return Pipeline(model, filters);
     }
 
-    internal static string Run(Instances original)
+    internal static (string Report, PredictionModel Winner) Run(Instances original)
     {
         var data = new Instances(original);
         if (data.numAttributes() < 2)
@@ -94,15 +94,21 @@ catch (Exception error)
 }
         }
         var lines = new List<string>();
+        PredictionModel winner = null;
         if (scores.Count > 0)
         {
             int best = scores.Max(s => s.Correct);
             lines.Add("En yüksek skor: " + string.Join(", ", scores.Where(s => s.Correct == best).Select(s => s.Name)));
+            var name = scores.First(s => s.Correct == best).Name;
+            var model = approaches.First(a => a.Name == name).Create();
+            model.buildClassifier(data);
+            winner = new PredictionModel(name, model, new Instances(data, 0));
+            lines.Add($"Tahmin modeli: {name} ({data.numInstances()} kayıtla eğitildi)");
             foreach (var s in scores.OrderByDescending(s => s.Correct))
                 lines.Add($"{s.Name}: {s.Correct} / {data.numInstances()} doğru");
         }
         if (approaches.Count < 12) lines.Add("Eğitim katından büyük k değerleri atlandı.");
         lines.AddRange(errors);
-        return string.Join(System.Environment.NewLine, lines);
+        return (string.Join(System.Environment.NewLine, lines), winner);
     }
 }
