@@ -1,0 +1,29 @@
+@relation ogrenciler
+@attribute bolum {Bilgisayar,Elektrik,Makine}
+@attribute calisma_saati numeric
+@attribute sonuc {Gecti,Kaldi}
+@data
+Bilgisayar,1,Kaldi
+Elektrik,2,Kaldi
+Makine,3,Kaldi
+Bilgisayar,4,Kaldi
+Elektrik,5,Kaldi
+Makine,6,Gecti
+Bilgisayar,7,Gecti
+Elektrik,8,Gecti
+Makine,9,Gecti
+Bilgisayar,10,Gecti
+Elektrik,1,Kaldi
+Makine,2,Kaldi
+Bilgisayar,3,Kaldi
+Elektrik,4,Kaldi
+Makine,5,Kaldi
+Bilgisayar,6,Gecti
+Elektrik,7,Gecti
+Makine,8,Gecti
+Bilgisayar,9,Gecti
+Elektrik,10,Gecti
+Makine,1,Kaldi
+Bilgisayar,2,Kaldi
+Elektrik,3,Kaldi
+Makine,4,Kaldi

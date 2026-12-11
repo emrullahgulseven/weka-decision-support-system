@@ -11,7 +11,10 @@ internal static class Program
 {
     [STAThread]
     private static void Main()
-    {
+    {   
+        java.lang.System.setProperty("com.github.fommil.netlib.ARPACK",
+        "com.github.fommil.netlib.F2jARPACK");
+
         ApplicationConfiguration.Initialize();
         Application.Run(new DatasetForm());
     }
@@ -31,6 +34,32 @@ internal sealed class DatasetForm : Form
         AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
     };
 
+    private Instances dataset;
+    private readonly Button compare = new() { Text = "Modelleri karşılaştır", Enabled = false, AutoSize = true };
+
+    private async void Compare(object sender, EventArgs args)
+    {
+        compare.Enabled = browse.Enabled = false;
+        UseWaitCursor = true;
+        try
+        {
+            string result = await Task.Run(() => ModelComparison.Run(dataset));
+            if (!IsDisposed) MessageBox.Show(this, result, "İki katlı çapraz doğrulama");
+        }
+        catch (Exception error)
+        {
+            if (!IsDisposed) MessageBox.Show(this, error.Message, "Karşılaştırma");
+        }
+        finally
+        {
+            if (!IsDisposed)
+            {
+                compare.Enabled = browse.Enabled = true;
+                UseWaitCursor = false;
+            }
+        }
+    }
+
     public DatasetForm()
     {
         Text = "WEKA • Veri seti";
@@ -38,6 +67,8 @@ internal sealed class DatasetForm : Form
         Padding = new Padding(12);
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
         toolbar.Controls.Add(browse);
+        toolbar.Controls.Add(compare);
+        compare.Click += Compare;
         toolbar.Controls.Add(summary);
         columns.Columns.Add("attribute", "Sütun adı");
         columns.Columns.Add("type", "Veri türü");
@@ -52,13 +83,14 @@ internal sealed class DatasetForm : Form
         using var dialog = new OpenFileDialog { Filter = "WEKA veri seti (*.arff)|*.arff" };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
-        browse.Enabled = false;
+        compare.Enabled = browse.Enabled = false;
         UseWaitCursor = true;
         try
         {
             string path = dialog.FileName;
             var data = await Task.Run(() => ReadDataset(path));
             if (IsDisposed) return;
+            dataset = data;
             columns.Rows.Clear();
             for (int i = 0; i < data.numAttributes(); i++)
             {
@@ -76,6 +108,7 @@ internal sealed class DatasetForm : Form
         {
             if (!IsDisposed)
             {
+                compare.Enabled = dataset != null;
                 browse.Enabled = true;
                 UseWaitCursor = false;
             }
