@@ -48,7 +48,7 @@ internal sealed class DatasetForm : Form
             var result = await Task.Run(() => ModelComparison.Run(dataset));
             if (IsDisposed) return;
             winner = result.Winner;
-            MessageBox.Show(this, result.Report, "İki katlı çapraz doğrulama");
+            MessageBox.Show(this, result.Report, "%66 eğitim / %34 test");
         }
         catch (Exception error)
         {
