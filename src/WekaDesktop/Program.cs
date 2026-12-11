@@ -35,16 +35,20 @@ internal sealed class DatasetForm : Form
     };
 
     private Instances dataset;
+    private PredictionModel winner;
+    private readonly Button predict = new() { Text = "Yeni kayıt", AutoSize = true, Enabled = false };
     private readonly Button compare = new() { Text = "Modelleri karşılaştır", Enabled = false, AutoSize = true };
 
     private async void Compare(object sender, EventArgs args)
     {
-        compare.Enabled = browse.Enabled = false;
+        predict.Enabled = compare.Enabled = browse.Enabled = false;
         UseWaitCursor = true;
         try
         {
-            string result = await Task.Run(() => ModelComparison.Run(dataset));
-            if (!IsDisposed) MessageBox.Show(this, result, "İki katlı çapraz doğrulama");
+            var result = await Task.Run(() => ModelComparison.Run(dataset));
+            if (IsDisposed) return;
+            winner = result.Winner;
+            MessageBox.Show(this, result.Report, "%66 eğitim / %34 test");
         }
         catch (Exception error)
         {
@@ -55,6 +59,7 @@ internal sealed class DatasetForm : Form
             if (!IsDisposed)
             {
                 compare.Enabled = browse.Enabled = true;
+                predict.Enabled = winner != null;
                 UseWaitCursor = false;
             }
         }
@@ -69,6 +74,12 @@ internal sealed class DatasetForm : Form
         toolbar.Controls.Add(browse);
         toolbar.Controls.Add(compare);
         compare.Click += Compare;
+        toolbar.Controls.Add(predict);
+        predict.Click += (_, _) =>
+        {
+            using var form = new PredictionForm(winner);
+            form.ShowDialog(this);
+        };
         toolbar.Controls.Add(summary);
         columns.Columns.Add("attribute", "Sütun adı");
         columns.Columns.Add("type", "Veri türü");
@@ -83,13 +94,14 @@ internal sealed class DatasetForm : Form
         using var dialog = new OpenFileDialog { Filter = "WEKA veri seti (*.arff)|*.arff" };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
-        compare.Enabled = browse.Enabled = false;
+        predict.Enabled = compare.Enabled = browse.Enabled = false;
         UseWaitCursor = true;
         try
         {
             string path = dialog.FileName;
             var data = await Task.Run(() => ReadDataset(path));
             if (IsDisposed) return;
+            winner = null;
             dataset = data;
             columns.Rows.Clear();
             for (int i = 0; i < data.numAttributes(); i++)
@@ -110,6 +122,7 @@ internal sealed class DatasetForm : Form
             {
                 compare.Enabled = dataset != null;
                 browse.Enabled = true;
+                predict.Enabled = winner != null;
                 UseWaitCursor = false;
             }
         }

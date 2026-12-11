@@ -30,7 +30,7 @@ internal static class ModelComparison
         return Pipeline(model, filters);
     }
 
-    internal static string Run(Instances original)
+    internal static (string Report, PredictionModel Winner) Run(Instances original)
     {
         var data = new Instances(original);
         if (data.numAttributes() < 2)
@@ -39,17 +39,18 @@ internal static class ModelComparison
         if (!data.classAttribute().isNominal())
             throw new InvalidOperationException("Son sütun nominal bir sınıf olmalı.");
         data.deleteWithMissingClass();
-        var counts = new int[data.numClasses()];
-        for (int i = 0; i < data.numInstances(); i++)
-            counts[(int)data.instance(i).classValue()]++;
-        if (counts.Count(n => n > 0) < 2 || counts.Any(n => n == 1))
-            throw new InvalidOperationException("İki katlı karşılaştırma için en az iki sınıf ve görülen her sınıfta en az iki etiketli kayıt gerekiyor.");
-
+        int total = data.numInstances();
+        int trainSize = (int)Math.Round(total * 0.66, MidpointRounding.AwayFromZero);
+        if (trainSize < 2 || trainSize >= total)
+            throw new InvalidOperationException("Eğitim ve test için yeterli etiketli kayıt yok.");
         data.randomize(new java.util.Random(42));
-        data.stratify(2);
+        var train = new Instances(data, 0, trainSize);
+        var test = new Instances(data, trainSize, total - trainSize);
+        if (!Enumerable.Range(0, trainSize).Select(i => train.instance(i).classValue()).Distinct().Skip(1).Any())
+            throw new InvalidOperationException("Eğitim bölümünde en az iki sınıf bulunmalı.");
         var approaches = new List<(string Name, Func<Classifier> Create)>();
         foreach (int k in new[] { 1, 3, 5, 7, 9 })
-            if (k <= data.numInstances() / 2)
+            if (k <= trainSize)
                 approaches.Add(($"KNN (k={k})", () => Numeric(new IBk(k))));
         approaches.Add(("Naive Bayes", () => Pipeline(new NaiveBayes(), new Discretize())));
         approaches.Add(("Logistic", () => Numeric(new Logistic())));
@@ -66,18 +67,15 @@ internal static class ModelComparison
             try
             {
                 int correct = 0;
-                for (int fold = 0; fold < 2; fold++)
+                var model = approach.Create();
+                model.buildClassifier(train);
+                for (int i = 0; i < test.numInstances(); i++)
                 {
-                    var model = approach.Create();
-                    model.buildClassifier(data.trainCV(2, fold));
-                    var test = data.testCV(2, fold);
-                    for (int i = 0; i < test.numInstances(); i++)
-                    {
-                        var row = test.instance(i);
-                        double actual = row.classValue();
-                        row.setClassMissing();
-                        if (model.classifyInstance(row) == actual) correct++;
-                    }
+                    var originalRow = test.instance(i);
+                    var row = new DenseInstance(originalRow);
+                    row.setDataset(test);
+                    row.setClassMissing();
+                    if (model.classifyInstance(row) == originalRow.classValue()) correct++;
                 }
                 scores.Add((approach.Name, correct));
             }
@@ -93,16 +91,22 @@ catch (Exception error)
     errors.Add($"{approach.Name}: {error.Message}");
 }
         }
-        var lines = new List<string>();
+        var lines = new List<string> { $"Eğitim: {trainSize} kayıt • Test: {test.numInstances()} kayıt" };
+        PredictionModel winner = null;
         if (scores.Count > 0)
         {
             int best = scores.Max(s => s.Correct);
             lines.Add("En yüksek skor: " + string.Join(", ", scores.Where(s => s.Correct == best).Select(s => s.Name)));
+            var name = scores.First(s => s.Correct == best).Name;
+            var model = approaches.First(a => a.Name == name).Create();
+            model.buildClassifier(train);
+            winner = new PredictionModel(name, model, new Instances(data, 0));
+            lines.Add($"Tahmin modeli: {name} ({trainSize} kayıtla eğitildi)");
             foreach (var s in scores.OrderByDescending(s => s.Correct))
-                lines.Add($"{s.Name}: {s.Correct} / {data.numInstances()} doğru");
+                lines.Add($"{s.Name}: {s.Correct} / {test.numInstances()} doğru");
         }
-        if (approaches.Count < 12) lines.Add("Eğitim katından büyük k değerleri atlandı.");
+        if (approaches.Count < 12) lines.Add("Eğitim kümesinden büyük k değerleri atlandı.");
         lines.AddRange(errors);
-        return string.Join(System.Environment.NewLine, lines);
+        return (string.Join(System.Environment.NewLine, lines), winner);
     }
 }
