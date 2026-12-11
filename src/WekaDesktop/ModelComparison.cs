@@ -81,7 +81,17 @@ internal static class ModelComparison
                 }
                 scores.Add((approach.Name, correct));
             }
-            catch (Exception error) { errors.Add($"{approach.Name}: {error.Message}"); }
+            catch (TypeInitializationException error)
+{
+    var log = System.IO.Path.GetTempFileName();
+    System.IO.File.WriteAllText(log, error.ToString());
+    throw new InvalidOperationException(
+        $"WEKA başlatılamadı. Ayrıntılar: {log}", error);
+}
+catch (Exception error)
+{
+    errors.Add($"{approach.Name}: {error.Message}");
+}
         }
         var lines = new List<string>();
         if (scores.Count > 0)
@@ -93,6 +103,6 @@ internal static class ModelComparison
         }
         if (approaches.Count < 12) lines.Add("Eğitim katından büyük k değerleri atlandı.");
         lines.AddRange(errors);
-        return string.Join(Environment.NewLine, lines);
+        return string.Join(System.Environment.NewLine, lines);
     }
 }

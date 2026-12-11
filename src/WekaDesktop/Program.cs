@@ -11,7 +11,10 @@ internal static class Program
 {
     [STAThread]
     private static void Main()
-    {
+    {   
+        java.lang.System.setProperty("com.github.fommil.netlib.ARPACK",
+        "com.github.fommil.netlib.F2jARPACK");
+
         ApplicationConfiguration.Initialize();
         Application.Run(new DatasetForm());
     }
